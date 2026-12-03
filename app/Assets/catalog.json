@@ -1,5 +1,5 @@
 {
-  "bundleVersion": "2026-10-27",
+  "bundleVersion": "2026-12-03",
   "consumerSelections": {
     "default": {
       "payloadPath": "versions/renodx-generic-10.8.0/renodx-dlss5.addon64",
@@ -20,8 +20,50 @@
       "payloadPath": "versions/renodx-generic-10.8.0/renodx-dlss5.addon64",
       "targetPath": "renodx-dlss5.addon64",
       "family": "Generic"
+    },
+    "uplift": {
+      "payloadPath": "versions/uplift-2.1.0/gitc-uplift.addon64",
+      "targetPath": "gitc-uplift.addon64",
+      "family": "Uplift"
     }
   },
+  "addonFamilies": [
+    {
+      "name": "Generic",
+      "label": "RenoDX Generic"
+    },
+    {
+      "name": "Controller",
+      "label": "ShortFuse"
+    },
+    {
+      "name": "Uplift",
+      "label": "GITC Uplift",
+      "notes": "GITC Uplift replaces RenoDX and ShortFuse for this game. It cannot run beside another DLSS-NR add-on, so the previously selected add-on is backed up and removed. Uplift runs its own neural runtime from the GITC-Uplift folder.",
+      "runtimeFolder": "GITC-Uplift",
+      "preset": "Techniques=Lumenite_Kernel@lumenite_Kernel.fx,Uplift@Uplift.fx\nTechniqueSorting=Lumenite_Kernel@lumenite_Kernel.fx,Uplift@Uplift.fx\n\n[Uplift.fx]\nPreprocessorDefinitions=UPLIFT_USE_LUMENITE=1\n",
+      "companions": [
+        {
+          "payloadPath": "versions/uplift-2.1.0/gitc-uplift-helper64.exe",
+          "targetPath": "gitc-uplift-helper64.exe",
+          "scope": "addons",
+          "label": "GITC Uplift helper"
+        },
+        {
+          "payloadPath": "versions/uplift-2.1.0/reshade-shaders/Shaders/Uplift.fx",
+          "targetPath": "Uplift.fx",
+          "scope": "shaders",
+          "label": "Uplift marker technique"
+        },
+        {
+          "payloadPath": "versions/uplift-2.1.0/reshade-shaders/Shaders/UpliftMask.fx",
+          "targetPath": "UpliftMask.fx",
+          "scope": "shaders",
+          "label": "Uplift face-mask example"
+        }
+      ]
+    }
+  ],
   "components": [
     {
       "payloadPath": "dx10/renodx-dlss5.addon64",
@@ -160,6 +202,32 @@
       "sha256": "F43A19C7DEBE2225AEEE68B23B804939F2222E128775080F09F18D09B83D1736",
       "version": "0.2026.1003.2333",
       "signatureStatus": "NotSigned"
+    },
+    {
+      "payloadPath": "versions/uplift-2.1.0/gitc-uplift.addon64",
+      "targetPath": "gitc-uplift.addon64",
+      "sha256": "C8E0DC29ACF9165E47F4E94A7BDB2EF8EDE78BAB11A11D8B0DED2E81C29507EB",
+      "version": "GITC Uplift v2.1.0",
+      "signatureStatus": "NotSigned"
+    },
+    {
+      "payloadPath": "versions/uplift-2.1.0/gitc-uplift-helper64.exe",
+      "targetPath": "gitc-uplift-helper64.exe",
+      "sha256": "95709062C8D34477C66C54018117D79291E2629FFFDB6482A094A4BAF14F1847",
+      "version": "GITC Uplift v2.1.0 helper",
+      "signatureStatus": "NotSigned"
+    },
+    {
+      "payloadPath": "versions/uplift-2.1.0/reshade-shaders/Shaders/Uplift.fx",
+      "targetPath": "Uplift.fx",
+      "sha256": "488512E79AB257B67499BBA4351815CCF92F3EEF257A39A67CDDC9A43C8C7E43",
+      "version": "GITC Uplift v2.1.0 marker technique"
+    },
+    {
+      "payloadPath": "versions/uplift-2.1.0/reshade-shaders/Shaders/UpliftMask.fx",
+      "targetPath": "UpliftMask.fx",
+      "sha256": "98C3BFB871D67A6D1EC3A492305B21B45EF46A1667B87060DE1823E36BC0C2D2",
+      "version": "GITC Uplift v2.1.0 face mask example"
     }
   ],
   "addonBuilds": [
@@ -216,6 +284,15 @@
       "payloadPath": "legacy/renodx-dlss5.addon64",
       "targetPath": "renodx-dlss5.addon64",
       "family": "Generic"
+    },
+    {
+      "id": "uplift-2.1.0",
+      "profile": "uplift",
+      "label": "GITC Uplift v2.1.0",
+      "notes": "Adds its own Uplift tab in ReShade. Runs DirectX 9-12, Vulkan and OpenGL in 32- and 64-bit games; native DLSS is used when the game provides it.",
+      "payloadPath": "versions/uplift-2.1.0/gitc-uplift.addon64",
+      "targetPath": "gitc-uplift.addon64",
+      "family": "Uplift"
     }
   ],
   "neuralRuntimeBuilds": [

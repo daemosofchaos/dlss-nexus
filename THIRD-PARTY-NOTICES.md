@@ -34,6 +34,12 @@ Generic v7.0.0-rc8 is supplied through **[RHI / RankFTW](https://github.com/Rank
 
 These supplied binaries retain their original ownership and distribution terms. Local possession and a matching checksum are not proof of redistribution permission. Public packages remain subject to the relevant author permissions and license-notice requirements.
 
+## GITC Uplift
+
+[GITC Uplift](https://github.com/ghostinthecamera/GITC-Uplift) is created by **ghostinthecamera** and is MIT-licensed; its supplied [MIT notice](licenses/GITC-Uplift-MIT.txt) is retained. The selectable `gitc-uplift.addon64`, `gitc-uplift-helper64.exe`, `Uplift.fx` and `UpliftMask.fx` come from the official 2.1.0 release and are installed unmodified. Nexus places the add-on, helper and marker shaders in the ReShade folders it resolves and keeps Uplift's own `nvngx_dlssnr.dll` in the `GITC-Uplift` folder, as the upstream instructions require. Uplift is an alternative add-on family: it cannot run beside RenoDX or ShortFuse, so selecting it retires the other family's add-on and its companion files into the verified backup.
+
+Uplift's README lists DirectX 9-12, Vulkan and OpenGL support in 32- and 64-bit games. Nexus only writes the 64-bit add-on; a 32-bit game's own add-on folder is outside this installer. The bundled `nvngx_dlssnr.dll` requirements described above still apply.
+
 ## Shader assets
 
 The [LumeniteFX](https://github.com/umar-afzaal/LumeniteFX) kernel and shader assets are by **Umar Afzaal / Afzaal (Kaidō)**. Nexus downloads them directly from the author's repository. Their headers identify Copyright (c) Afzaal and the [AGNYA License](licenses/LumeniteFX-AGNYA-LICENSE.md). The original [LumeniteFX notice](licenses/LumeniteFX-NOTICE.txt) includes attribution and licence information for the blue-noise texture and other project contributions.

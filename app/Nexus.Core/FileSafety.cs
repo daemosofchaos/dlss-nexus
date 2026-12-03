@@ -85,10 +85,11 @@ public static class FileSafety
     }
     public static string AddonFamily(Stream stream)
     {
-        if (!IsX64(stream)) throw new InvalidOperationException("Select a valid 64-bit RenoDX add-on (.addon64).");
-        if (ContainsMarker(stream, "RenoDX DLSS controller")) return "Controller";
-        if (ContainsMarker(stream, "NRGlobalTone\0")) return "Generic";
-        throw new InvalidOperationException("This file is not a recognized ShortFuse or RenoDX Generic add-on.");
+        if (!IsX64(stream)) throw new InvalidOperationException("Select a valid 64-bit ReShade add-on (.addon64).");
+        if (ContainsMarker(stream, "RenoDX DLSS controller")) return AddonFamilies.Controller;
+        if (ContainsMarker(stream, "NRGlobalTone\0")) return AddonFamilies.Generic;
+        if (ContainsMarker(stream, "GITC Uplift")) return AddonFamilies.Uplift;
+        throw new InvalidOperationException("This file is not a recognized RenoDX, ShortFuse or GITC Uplift add-on.");
     }
     public static void EnsureGameClosed(string executable)
     {

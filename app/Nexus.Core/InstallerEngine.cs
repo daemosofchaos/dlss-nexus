@@ -40,8 +40,10 @@ public sealed partial class InstallerEngine(BundleCatalog catalog)
         if (!FileSafety.IsInside(target.Root, target.Directory) || !FileSafety.IsX64(target.Executable) ||
             !Path.GetDirectoryName(target.Executable)!.Equals(target.Directory, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The selected game executable is no longer valid. Search again.");
-        bool helper = UsesDx10Helper(options);
-        bool installHostReShade = helper && HostNeedsReShade(target);
+        // The Feeder helper only carries a RenoDX Generic add-on. A family that runs in the game's own
+        // process, such as GITC Uplift, answers the same whichever route is chosen, so no host64 helper
+        // is built for it even when the DirectX 10 Feeder route is selected.
+        bool helperRequested = UsesDx10Helper(options);
         bool installReShade = target.Proxies.Length == 0;
         if (!installReShade && target.Proxies.Any(p => !FileSafety.IsInside(target.Directory, p) ||
                 !Path.GetDirectoryName(p)!.Equals(target.Directory, StringComparison.OrdinalIgnoreCase) || !FileSafety.IsReShade(p)))
@@ -59,14 +61,13 @@ public sealed partial class InstallerEngine(BundleCatalog catalog)
             }
             ReShadeService.ValidatePackage(options.ReShade);
         }
-        if (installHostReShade)
-        {
-            if (options.ReShade == null) throw new InvalidOperationException("The DX10 helper needs a 64-bit ReShade download for host64. Prepare it before reviewing.");
-            ReShadeService.ValidatePackage(options.ReShade);
-        }
-        if (options.Profile is not ("default" or "legacy" or "experimental"))
+        // Profiles are catalog keys: any reviewed selection the package ships can be installed without
+        // a new installer branch. A custom add-on is only accepted for the experimental profile.
+        if (string.IsNullOrWhiteSpace(options.Profile) || options.Profile.Length > 64)
             throw new InvalidOperationException("Choose a supported installation profile.");
-        string profile = helper && options.Profile == "default" ? "dx10" : options.Profile;
+        string profile = helperRequested && options.Profile == "default" ? "dx10" : options.Profile;
+        if (options.Profile != "experimental" && options.ExperimentalAddon != null)
+            throw new InvalidOperationException("A custom add-on requires the custom profile.");
         if (!catalog.Manifest.ConsumerSelections.TryGetValue(profile, out var selection))
             throw new InvalidOperationException("Choose a supported installation profile.");
         var addonBuild = catalog.ResolveAddonBuild(profile, options.AddonBuild);
@@ -77,7 +78,7 @@ public sealed partial class InstallerEngine(BundleCatalog catalog)
         string consumerTarget = selection.TargetPath;
         string consumerSource = "payload/" + selection.PayloadPath;
         string consumerHash = catalog.GetComponent(selection.PayloadPath).Sha256;
-        string addonLabel = addonBuild?.Label ?? (family == "Controller" ? "ShortFuse" : "RenoDX Generic") +
+        string addonLabel = addonBuild?.Label ?? catalog.FamilyLabel(family) +
             " " + catalog.GetComponent(selection.PayloadPath).Version;
         if (options.Profile == "experimental" && options.ExperimentalAddon is { } custom)
         {
@@ -85,16 +86,26 @@ public sealed partial class InstallerEngine(BundleCatalog catalog)
                 throw new InvalidOperationException("Choose either a custom add-on or a bundled add-on version, not both.");
             FileSafety.EnsureNoLinks(custom);
             family = FileSafety.AddonFamily(custom);
-            consumerTarget = family == "Controller" ? "renodx-dlss.addon64" : "renodx-dlss5.addon64";
+            consumerTarget = AddonFamilies.AddonFileName(family);
             consumerSource = "custom:" + Path.GetFullPath(custom);
             consumerHash = FileSafety.Hash(custom);
             addonLabel = "Custom add-on: " + Path.GetFileName(custom);
         }
-        if (family is not ("Controller" or "Generic") ||
-            consumerTarget != (family == "Controller" ? "renodx-dlss.addon64" : "renodx-dlss5.addon64"))
+        if (!AddonFamilies.IsKnown(family) || consumerTarget != AddonFamilies.AddonFileName(family))
             throw new InvalidOperationException("The package add-on configuration is invalid.");
-        if (helper && family != "Generic")
-            throw new InvalidOperationException("DirectX 10 Feeder requires RenoDX Generic, not ShortFuse. Use Standard, Legacy or a compatible Generic custom build.");
+        bool uplift = family == AddonFamilies.Uplift;
+        // Only a RenoDX Generic add-on can run inside the Feeder helper. Uplift supplies its own neural
+        // inputs in the game's own process, so a DirectX 10 Feeder answer installs Uplift rather than a
+        // helper. Any other family on that route is a genuine error.
+        bool helper = helperRequested && !uplift;
+        if (helperRequested && !uplift && family != AddonFamilies.Generic)
+            throw new InvalidOperationException("DirectX 10 Feeder requires RenoDX Generic, not ShortFuse. Use Standard, Legacy or a compatible Generic custom build, or choose an add-on family that runs in the game's own process.");
+        bool installHostReShade = helper && HostNeedsReShade(target);
+        if (installHostReShade)
+        {
+            if (options.ReShade == null) throw new InvalidOperationException("The DX10 helper needs a 64-bit ReShade download for host64. Prepare it before reviewing.");
+            ReShadeService.ValidatePackage(options.ReShade);
+        }
         bool genericNativeHooks = false;
         using (var addon = Open(consumerSource))
         {
@@ -119,8 +130,11 @@ public sealed partial class InstallerEngine(BundleCatalog catalog)
         };
         if (addonBuild?.Notes is { Length: > 0 } addonNotes && !consumerSource.StartsWith("custom:", StringComparison.Ordinal)) plan.Warnings.Add(addonNotes);
         if (runtimeBuild?.Notes is { Length: > 0 } runtimeNotes) plan.Warnings.Add(runtimeNotes);
-        bool feeder = options.Route == SetupRoute.Feeder;
-        if (options.GraphicsApi == GraphicsApi.Unsupported)
+        string familyNotes = catalog.Family(family).Notes;
+        if (familyNotes.Length != 0) plan.Warnings.Add(familyNotes);
+        // Uplift supplies the neural inputs itself, so a Feeder answer installs Uplift rather than Feeder files.
+        bool feeder = options.Route == SetupRoute.Feeder && !uplift;
+        if (options.GraphicsApi == GraphicsApi.Unsupported && !uplift)
             plan.Errors.Add("This graphics API is not supported. Use DirectX 10, 11 or 12 if the game offers it.");
         var reShadeConfiguration = ReShadeSetup.Prepare(target, options.Route);
         var paths = ReShadePaths.Resolve(target, plan.Warnings, configurationText: reShadeConfiguration.Text);
@@ -147,7 +161,15 @@ public sealed partial class InstallerEngine(BundleCatalog catalog)
         if (configuration.Guards[configPath] != reShadeConfiguration.OriginalHash)
             throw new IOException("ReShade.ini changed while preparing the review. Generate a new preview.");
         foreach (var guard in configuration.Guards) plan.Guards[guard.Key] = guard.Value;
-        if (!feeder)
+        if (uplift)
+        {
+            plan.Warnings.Add("Enable GITC Uplift in ReShade (Home) and tick Enable. Nexus installs the add-on, its helper and the Uplift marker; look and resolution are tuned in the add-on's own tab.");
+            if (options.GraphicsApi is GraphicsApi.Direct3D11 or GraphicsApi.Direct3D12)
+                plan.Warnings.Add("Uplift uses the game's DLSS when it is available. Turn DLSS on in the game's graphics settings for the best motion vectors.");
+            if (options.GraphicsApi == GraphicsApi.Direct3D10)
+                plan.Warnings.Add("DirectX 10 games run Uplift in the game's own process. Nexus does not create the Feeder host64 helper for this family.");
+        }
+        if (!feeder && !uplift)
         {
             if (!options.NativeDlssConfirmed) plan.Errors.Add("Confirm that this game has a DLSS option in its graphics settings.");
             if (family == "Generic" && (options.GraphicsApi is GraphicsApi.Direct3D11 or GraphicsApi.Direct3D12) && !genericNativeHooks)
@@ -215,11 +237,12 @@ public sealed partial class InstallerEngine(BundleCatalog catalog)
             !c.PayloadPath.StartsWith("experimental/") && !c.PayloadPath.StartsWith("legacy/") &&
             !c.PayloadPath.StartsWith("dx10/") &&
             !c.PayloadPath.StartsWith("templates/") &&
-            c.TargetPath is not ("renodx-dlss.addon64" or "renodx-dlss5.addon64" or "nvngx_dlssnr.dll")))
+            !catalog.IsSelectablePayload(c)))
         {
             string relative = component.TargetPath;
             if (!feeder && relative != "nvngx_dlssnr.dll" && !relative.StartsWith("reshade-shaders/")) continue;
             if (helper && relative == "dlss5-feed.addon64") continue;
+            if (uplift && relative.StartsWith("reshade-shaders/Shaders/DLSS5_Feed", StringComparison.OrdinalIgnoreCase)) continue;
             if (relative.Length == 0) throw new InvalidOperationException("A package destination is missing.");
             string destination;
             if (relative.StartsWith("reshade-shaders/"))
@@ -238,7 +261,7 @@ public sealed partial class InstallerEngine(BundleCatalog catalog)
             Add(Path.GetFileName(relative), destination, source, component.Sha256,
                 relative is "nvngx_dlss.dll" or "nvngx_dlssnr.dll", relative == "dlss5-feed.cfg");
         }
-        Add("nvngx_dlssnr.dll", FileSafety.SafePath(hostTarget?.Directory ?? target.Directory, "nvngx_dlssnr.dll"),
+        Add("nvngx_dlssnr.dll", FileSafety.SafePath(hostTarget?.Directory ?? RuntimeDirectory(target, options, family), "nvngx_dlssnr.dll"),
             "payload/" + runtimeComponent.PayloadPath, runtimeComponent.Sha256, runtime: true);
         var runtimeFile = plan.Files[^1];
         plan.Files[^1] = runtimeFile with { Detail = runtimeFile.Detail + "; selected: " + plan.NeuralRuntimeLabel };
@@ -248,14 +271,30 @@ public sealed partial class InstallerEngine(BundleCatalog catalog)
         string consumerDirectory = hostTarget?.Directory ?? paths.Addons;
         Add(consumerTarget, FileSafety.SafePath(consumerDirectory, consumerTarget), consumerSource, consumerHash);
         plan.Files[^1] = plan.Files[^1] with { Detail = plan.Files[^1].Detail + "; selected: " + plan.AddonLabel };
+        if (uplift)
+        {
+            foreach (var companion in catalog.Companions(family).Where(c => c.Scope != "addons" || c.TargetPath != consumerTarget))
+            {
+                var component = catalog.GetComponent(companion.PayloadPath);
+                string destination = FileSafety.SafePath(companion.Scope switch
+                {
+                    "addons" => consumerDirectory,
+                    "shaders" => paths.Shaders,
+                    _ => target.Directory
+                }, companion.TargetPath);
+                string label = companion.Label.Length == 0 ? Path.GetFileName(companion.TargetPath) : companion.Label;
+                Add(label, destination, "payload/" + component.PayloadPath, component.Sha256);
+            }
+        }
         if (feeder) Add(PresetName, FileSafety.SafePath(target.Directory, PresetName), "templates/" + PresetName, catalog.VerifyPreset());
         else
         {
-            byte[] preset = System.Text.Encoding.UTF8.GetBytes(ReShadeSetup.NativePreset);
+            // A family may supply its own preset; otherwise native setups start with every effect off.
+            byte[] preset = System.Text.Encoding.UTF8.GetBytes(
+                catalog.Family(family).Preset is { Length: > 0 } familyPreset ? familyPreset : ReShadeSetup.NativePreset);
             using var memory = new MemoryStream(preset);
             Add(PresetName, FileSafety.SafePath(target.Directory, PresetName), "generated:" + Convert.ToBase64String(preset), FileSafety.Hash(memory), config: true);
         }
-        string alternate = consumerTarget == "renodx-dlss.addon64" ? "renodx-dlss5.addon64" : "renodx-dlss.addon64";
         if (!feeder && configuration.FeederEffectEnabled == true && options.DisableFeederEffects)
         {
             var migration = NativePresetMigration.Prepare(target, configuration);
@@ -264,6 +303,16 @@ public sealed partial class InstallerEngine(BundleCatalog catalog)
         }
         var addonDirs = paths.AddonSearchDirectories.Append(target.Directory)
             .Concat(hostPaths?.AddonSearchDirectories ?? []).Distinct(StringComparer.OrdinalIgnoreCase);
+        // Companion files of the family being replaced are retired, so switching families leaves no
+        // stale helper or marker shader behind in a folder ReShade still loads.
+        var staleCompanions = catalog.Manifest.AddonFamilies.Where(f => !f.Name.Equals(family, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(f => f.Companions)
+            .GroupBy(c => c.Scope + "/" + c.TargetPath, StringComparer.OrdinalIgnoreCase)
+            .Where(g => !catalog.Companions(family).Any(c =>
+                c.Scope.Equals(g.First().Scope, StringComparison.OrdinalIgnoreCase) &&
+                c.TargetPath.Equals(g.First().TargetPath, StringComparison.OrdinalIgnoreCase)))
+            .Select(g => g.First())
+            .ToArray();
         foreach (string directory in addonDirs)
         {
             if (!Directory.Exists(directory)) continue;
@@ -271,24 +320,49 @@ public sealed partial class InstallerEngine(BundleCatalog catalog)
             {
                 FileSafety.EnsureNoLinks(addon);
                 string name = Path.GetFileName(addon);
-                bool neural = name.StartsWith("renodx-dlss", StringComparison.OrdinalIgnoreCase);
+                bool neural = AddonFamilies.IsNeuralAddon(name);
                 bool activeDestination = addon.Equals(FileSafety.SafePath(consumerDirectory, consumerTarget), StringComparison.OrdinalIgnoreCase);
+                // A file named like another family's add-on is a family switch; an unrecognized
+                // neural name is an unrelated duplicate the user must resolve themselves.
+                bool knownFamilyName = AddonFamilies.All.Any(f =>
+                    AddonFamilies.AddonFileName(f).Equals(name, StringComparison.OrdinalIgnoreCase));
                 bool feed = name.Equals("dlss5-feed.addon64", StringComparison.OrdinalIgnoreCase);
                 bool feedHelper = name.Equals("dlss5-feed-helper.addon64", StringComparison.OrdinalIgnoreCase);
                 bool activeHelper = helper && addon.Equals(FileSafety.SafePath(paths.Addons, "dlss5-feed-helper.addon64"), StringComparison.OrdinalIgnoreCase);
-                if (name.Equals(alternate, StringComparison.OrdinalIgnoreCase) || (helper && neural && !activeDestination) ||
+                if ((knownFamilyName && !activeDestination) ||
                     (feed && (!feeder || helper)) || (feedHelper && !helper))
                 {
                     plan.Files.Add(new(name, addon, options.ReplaceExisting ? Operation.Retire : Operation.Blocked, null, null,
                         FileSafety.Hash(addon), "Previous neural add-on; retained in the backup"));
                     if (!options.ReplaceExisting) plan.Errors.Add("A different setup is installed. Enable ‘Replace existing add-ons’ to back up and remove it.");
                 }
-                else if (ConflictingAddons.Contains(name) || (neural && !activeDestination) || (feedHelper && !activeHelper) ||
-                    (name.Equals("dlss5-feed.addon64", StringComparison.OrdinalIgnoreCase) &&
-                     !addon.Equals(FileSafety.SafePath(paths.Addons, name), StringComparison.OrdinalIgnoreCase)))
+                else if (ConflictingAddons.Contains(name) || (neural && !activeDestination) ||
+                    (feed && !addon.Equals(FileSafety.SafePath(paths.Addons, name), StringComparison.OrdinalIgnoreCase)))
                     plan.Errors.Add($"Conflicting add-on found: {addon}. Disable or remove the duplicate before installing.");
             }
         }
+        foreach (var companion in staleCompanions)
+        {
+            string directory = companion.Scope switch { "addons" => consumerDirectory, "shaders" => paths.Shaders, _ => target.Directory };
+            if (!Directory.Exists(directory)) continue;
+            string stale = FileSafety.SafePath(directory, companion.TargetPath);
+            if (!File.Exists(stale)) continue;
+            plan.Files.Add(new(Path.GetFileName(stale), stale, options.ReplaceExisting ? Operation.Retire : Operation.Blocked, null, null,
+                FileSafety.Hash(stale), "Companion of a previously selected add-on; retained in the backup"));
+            if (!options.ReplaceExisting) plan.Errors.Add("Another add-on family left files behind. Enable ‘Replace existing add-ons’ to back up and remove them.");
+        }
+        // A family that keeps its neural runtime in its own folder must not leave that copy behind,
+        // where nothing loads it but it still occupies a full runtime's worth of disk.
+        if (!helper)
+            foreach (var previous in catalog.Manifest.AddonFamilies.Where(f => f.RuntimeFolder.Length != 0))
+            {
+                string stale = FileSafety.SafePath(FileSafety.SafePath(paths.Addons, previous.RuntimeFolder), "nvngx_dlssnr.dll");
+                if (plan.Files.Any(f => f.Destination.Equals(stale, StringComparison.OrdinalIgnoreCase))) continue;
+                if (!File.Exists(stale)) continue;
+                plan.Files.Add(new("nvngx_dlssnr.dll", stale, options.ReplaceExisting ? Operation.Retire : Operation.Blocked, null, null,
+                    FileSafety.Hash(stale), "Neural runtime of a previously selected add-on; retained in the backup"));
+                if (!options.ReplaceExisting) plan.Errors.Add("A previous add-on left its neural runtime behind. Enable ‘Replace existing add-ons’ to back up and remove it.");
+            }
         if (plan.Files.Select(f => f.Destination).Distinct(StringComparer.OrdinalIgnoreCase).Count() != plan.Files.Count)
             throw new InvalidOperationException("Two components map to the same destination. Review the ReShade search paths.");
         foreach (var guard in target.Proxies.Concat(GraphicsProxyNames.Select(n => Path.Combine(target.Directory, n)))

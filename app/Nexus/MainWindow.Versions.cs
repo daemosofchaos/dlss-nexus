@@ -10,6 +10,8 @@ public partial class MainWindow
     private readonly BundleCatalog versionCatalog;
     private bool applyingVersionChoices;
     private string? versionProfile;
+    // The dx10 profile substitution applies only to the default profile, so this stays family-independent
+    // and cannot recurse through Family().
     private string EffectiveVersionProfile => InstallerEngine.UsesDx10Helper(Options) && Profile == "default" ? "dx10" : Profile;
     private string? SelectedAddonBuild => (AddonVersionBox.SelectedItem as ComboBoxItem)?.Tag as string;
     private string? SelectedNeuralRuntimeBuild => (NeuralRuntimeVersionBox.SelectedItem as ComboBoxItem)?.Tag as string;
@@ -73,7 +75,7 @@ public partial class MainWindow
         try
         {
             var paths = ReShadePaths.Resolve(target, []);
-            string runtimeDirectory = InstallerEngine.NeuralRuntimeDirectory(target, Options);
+            string runtimeDirectory = engine.RuntimeDirectory(target, Options, Family(Options));
             string runtimePath = Path.Combine(runtimeDirectory, "nvngx_dlssnr.dll");
             var nr = snapshot.Components.SingleOrDefault(c => c.Status == "Installed" && c.Path.Equals(runtimePath, StringComparison.OrdinalIgnoreCase));
             var matchingRuntime = versionCatalog.Manifest.NeuralRuntimeBuilds.Where(b =>
@@ -81,7 +83,7 @@ public partial class MainWindow
             if (matchingRuntime.Length == 1) SelectVersion(NeuralRuntimeVersionBox, matchingRuntime[0].Id);
             string[] addonDirectories = InstallerEngine.UsesDx10Helper(Options) ? [runtimeDirectory] : paths.AddonSearchDirectories;
             var addonHashes = snapshot.Components.Where(c => c.Status == "Installed" &&
-                c.FileName.StartsWith("renodx-dlss", StringComparison.OrdinalIgnoreCase) &&
+                AddonFamilies.IsNeuralAddon(c.FileName) &&
                 addonDirectories.Contains(Path.GetDirectoryName(c.Path)!, StringComparer.OrdinalIgnoreCase)).Select(c => c.Hash).ToArray();
             var matchingAddons = versionCatalog.Manifest.AddonBuilds.Where(b => b.Profile == versionProfile &&
                 addonHashes.Contains(versionCatalog.GetComponent(b.PayloadPath).Sha256, StringComparer.OrdinalIgnoreCase)).ToArray();

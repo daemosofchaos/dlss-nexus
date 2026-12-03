@@ -19,7 +19,7 @@ foreach ($output in @($package, $zip, $installer)) {
 $requiredLicenses = @(
     'NVIDIA-RTX-SDK-LICENSE.txt', 'RenoDX-MIT.txt',
     'LumeniteFX-AGNYA-LICENSE.md', 'LumeniteFX-NOTICE.txt',
-    'ReShade-Shader-CC0-1.0.txt', 'DLSS5-Feeder-MIT.txt',
+    'ReShade-Shader-CC0-1.0.txt', 'DLSS5-Feeder-MIT.txt', 'GITC-Uplift-MIT.txt',
     'ReShade-LICENSE.md', 'Dear-ImGui.txt', 'MinHook.txt',
     'DotNet-MIT.txt', 'DotNet-THIRD-PARTY-NOTICES.txt',
     'WPF-LICENSE.txt', 'WPF-THIRD-PARTY-NOTICES.txt', 'Inno-Setup.txt'

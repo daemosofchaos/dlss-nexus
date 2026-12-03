@@ -7,6 +7,7 @@ public sealed class BundleManifest
 {
     public string BundleVersion { get; set; } = "";
     public Dictionary<string, ConsumerSelection> ConsumerSelections { get; set; } = [];
+    public List<AddonFamilyDefinition> AddonFamilies { get; set; } = [];
     public List<AddonBuild> AddonBuilds { get; set; } = [];
     public List<NeuralRuntimeBuild> NeuralRuntimeBuilds { get; set; } = [];
     public string? DefaultNeuralRuntimeBuild { get; set; }
@@ -20,12 +21,36 @@ public class ConsumerSelection
     public string Family { get; set; } = "";
 }
 
+// A family describes how one add-on is installed: where its neural runtime goes, the companion
+// files it ships with, and the preset Nexus writes when that family is selected.
+public sealed class AddonFamilyDefinition
+{
+    public string Name { get; set; } = "";
+    public string Label { get; set; } = "";
+    public string Notes { get; set; } = "";
+    // Empty places nvngx_dlssnr.dll beside the game executable.
+    public string RuntimeFolder { get; set; } = "";
+    // Written instead of the bundled preset template when it is set.
+    public string Preset { get; set; } = "";
+    public List<AddonCompanion> Companions { get; set; } = [];
+}
+
 public sealed class AddonBuild : ConsumerSelection
 {
     public string Id { get; set; } = "";
     public string Profile { get; set; } = "";
     public string Label { get; set; } = "";
     public string Notes { get; set; } = "";
+}
+
+// A companion file ships with a family's add-on rather than the game. Scope names the ReShade
+// location it is installed into: addons, shaders or the game folder.
+public sealed class AddonCompanion
+{
+    public string PayloadPath { get; set; } = "";
+    public string TargetPath { get; set; } = "";
+    public string Scope { get; set; } = "";
+    public string Label { get; set; } = "";
 }
 
 public sealed class NeuralRuntimeBuild
@@ -89,7 +114,7 @@ public sealed class InstallPlan
     public Dictionary<string, string?> Guards { get; } = new(StringComparer.OrdinalIgnoreCase);
     public bool CanDisableFeederEffects { get; internal set; }
     public bool CanInstall => Errors.Count == 0;
-    public bool UsesDx10Helper => InstallerEngine.UsesDx10Helper(Options);
+    public bool UsesDx10Helper => InstallerEngine.UsesDx10Helper(Options, Family);
     public bool UsesBundledNeuralRuntime => Files.Any(f => f.Component == "nvngx_dlssnr.dll" && f.ChangesFile);
 }
 

@@ -23,6 +23,7 @@ public sealed class GameInventory(BundleCatalog catalog)
         ["nvngx_dlssg.dll"] = "Frame Generation", ["nvngx_dlssnr.dll"] = "Neural Rendering",
         ["dlss5-feed.addon64"] = "Feeder", ["renodx-dlss.addon64"] = "ShortFuse",
         ["dlss5-feed-helper.addon64"] = "Feeder (DX10 helper)", ["dlss5-feed-host64.exe"] = "Feeder host",
+        ["gitc-uplift.addon64"] = "GITC Uplift", ["gitc-uplift-helper64.exe"] = "GITC Uplift helper",
         ["renodx-dlss5.addon64"] = "RenoDX Generic"
     };
     private static readonly HashSet<string> Skipped = new(StringComparer.OrdinalIgnoreCase)
@@ -55,7 +56,8 @@ public sealed class GameInventory(BundleCatalog catalog)
                     if (FileSafety.ContainsMarker(path, "RenoDX DLSS controller")) name = "ShortFuse";
                     else if (FileSafety.ContainsMarker(path, "NRGlobalTone\0")) name = "RenoDX Generic";
                 }
-                string hash = FileSafety.Hash(path), version = "Unknown", source = "No version information";
+                else if (valid && filename.Equals("gitc-uplift.addon64", StringComparison.OrdinalIgnoreCase))
+                    name = "GITC Uplift";                string hash = FileSafety.Hash(path), version = "Unknown", source = "No version information";
                 var known = catalog.Manifest.Components.FirstOrDefault(c => c.Sha256.Equals(hash, StringComparison.OrdinalIgnoreCase));
                 if (known?.Version is { Length: > 0 } matched) { version = matched; source = "Package hash match"; }
                 else

@@ -34,8 +34,13 @@ DLSS Nexus includes the following injection components:
 | Super Resolution `nvngx_dlss.dll` | `310.8.0.0` · NVIDIA-signed | [27 August 2026](https://github.com/RankFTW/rhi-repo/releases/tag/dlss-310.8.0) |
 | Neural Rendering `nvngx_dlssnr.dll` — ShortFuse compatibility build | `310.9.16.0` · patched FP16 · **unsigned** | 16 October 2026 |
 | Original NVIDIA Neural Rendering `versions/nr-310.8.0/nvngx_dlssnr.dll` | `310.8.0.0` · NVIDIA-signed | — |
+| GITC Uplift `gitc-uplift.addon64` | v2.1.0 · **unsigned** | [26 November 2026](https://github.com/ghostinthecamera/GITC-Uplift/releases/tag/v2.1.0) |
+| GITC Uplift `gitc-uplift-helper64.exe` | v2.1.0 · **unsigned** | 26 November 2026 |
+| GITC Uplift `Uplift.fx`, `UpliftMask.fx` | v2.1.0 | 26 November 2026 |
 
-Nexus installs ShortFuse builds as `renodx-dlss.addon64` and Generic builds as `renodx-dlss5.addon64`.
+Nexus installs ShortFuse builds as `renodx-dlss.addon64`, Generic builds as `renodx-dlss5.addon64`, and GITC Uplift as `gitc-uplift.addon64`.
+
+GITC Uplift is a separate family. Nexus writes its add-on, helper and marker shaders into the resolved ReShade folders and keeps its `nvngx_dlssnr.dll` in the `GITC-Uplift` folder beside the add-on, as upstream requires. Uplift cannot run beside RenoDX or ShortFuse; a family change backs up and removes the previous family's add-on and companion files, and requires **Replace existing add-ons**.
 
 ### RTX 20, 30 and 40 series support
 
@@ -85,6 +90,10 @@ CDFA6C1EC784867182164C7836F324F087B5C9F374D0C9FE46F54999FEABF3ED  nvngx_dlssnr.d
 E16BCF15E16E13F527491CDF7845B2FE6521A738D8F7C9C721866A8496E1FC8E  versions/nr-310.8.0/nvngx_dlssnr.dll
 C4BA1610DF8E1593FAA7C203D6D0517058D3A8ECF2DFDA18CA67849844391456  reshade-shaders/Shaders/DLSS5_Feed.fx
 463D2BADA33FD3058383BC0273ABA74DF9D5F1DB75FE13D8F305A22BF94526E3  reshade-shaders/Shaders/lumenite_Kernel.fx
+C8E0DC29ACF9165E47F4E94A7BDB2EF8EDE78BAB11A11D8B0DED2E81C29507EB  versions/uplift-2.1.0/gitc-uplift.addon64
+95709062C8D34477C66C54018117D79291E2629FFFDB6482A094A4BAF14F1847  versions/uplift-2.1.0/gitc-uplift-helper64.exe
+488512E79AB257B67499BBA4351815CCF92F3EEF257A39A67CDDC9A43C8C7E43  versions/uplift-2.1.0/reshade-shaders/Shaders/Uplift.fx
+98C3BFB871D67A6D1EC3A492305B21B45EF46A1667B87060DE1823E36BC0C2D2  versions/uplift-2.1.0/reshade-shaders/Shaders/UpliftMask.fx
 ```
 
 Nexus carries these files inside the application and installs the selected components during game setup. Use **Check status** to view each game's installed versions.
@@ -95,6 +104,7 @@ Nexus carries these files inside the application and installs the selected compo
 - **Feeder, DX11/DX12:** regular Feeder add-on, matched shader/preset/support assets, selected neural add-on and runtime files. Existing Super Resolution and neural runtimes are kept unless the supported explicit replacement choice applies.
 - **Feeder, DX10:** helper in the game's add-on location, with host executable, Generic add-on and runtimes under `host64`. Standard defaults to v10.8.0; v7.0.0-rc8 and Legacy v4.7 are available. The regular in-process Feeder add-on and ShortFuse are not the DX10 route.
 - **Custom — testing:** select a compatible add-on for native DLSS or Feeder. Choose a compatible Generic build for DX10.
+- **GITC Uplift:** `gitc-uplift.addon64`, its helper, the `Uplift.fx` marker and `UpliftMask.fx`, a Nexus preset that enables the marker, and `nvngx_dlssnr.dll` inside the `GITC-Uplift` folder beside the add-on. No Feeder files, and no RenoDX or ShortFuse add-on.
 - **ReShade:** Nexus keeps existing ReShade or downloads the official full add-on version when needed. Review and Check status show the installed version.
 
 The app and default patched neural runtime are unsigned. The original NVIDIA 310.8.0.0 alternative has a valid NVIDIA signature. A valid signature is not a gameplay or GPU-compatibility guarantee. Do not disable security protections to bypass a Windows warning.

@@ -8,10 +8,28 @@ public sealed partial class InstallerEngine
     public static bool UsesDx10Helper(InstallOptions options) =>
         options.Route == SetupRoute.Feeder && options.GraphicsApi == GraphicsApi.Direct3D10;
 
+    // A family that runs in the game's own process never needs the helper, whatever the route answer.
+    public static bool UsesDx10Helper(InstallOptions options, string family) =>
+        UsesDx10Helper(options) && !AddonFamilies.RunsInGameProcess(family);
+
     public static bool NeedsReShadePackage(GameTarget target, InstallOptions options) =>
         target.Proxies.Length == 0 || UsesDx10Helper(options) && HostNeedsReShade(target);
+
+    public static bool NeedsReShadePackage(GameTarget target, InstallOptions options, string family) =>
+        target.Proxies.Length == 0 || UsesDx10Helper(options, family) && HostNeedsReShade(target);
     public static string NeuralRuntimeDirectory(GameTarget target, InstallOptions options) =>
         UsesDx10Helper(options) ? Dx10HostTarget(target).Directory : target.Directory;
+
+    // Neural runtime placement for a selected family: the DX10 helper uses host64, a family with a
+    // runtime folder keeps its own copy beside its add-on, and everything else stays beside the game.
+    public string RuntimeDirectory(GameTarget target, InstallOptions options, string family)
+    {
+        if (UsesDx10Helper(options, family)) return NeuralRuntimeDirectory(target, options);
+        string folder = catalog.Family(family).RuntimeFolder;
+        if (folder.Length == 0) return target.Directory;
+        var paths = ReShadePaths.Resolve(target, [], includeShaders: false);
+        return FileSafety.SafePath(paths.Addons, folder);
+    }
 
     // Feeder resolves host64 relative to its own add-on, not the game executable.
     private static GameTarget Dx10HostTarget(GameTarget target)

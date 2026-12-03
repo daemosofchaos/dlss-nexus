@@ -57,6 +57,20 @@ public sealed partial class BundleCatalog
             if (FileSafety.AddonFamily(stream) != build.Family)
                 throw new InvalidOperationException($"The package add-on family is incorrect: {build.Id}.");
         }
+        foreach (var companion in Manifest.AddonFamilies.SelectMany(f => f.Companions)
+                     .Where(c => c.Scope == "addons" && c.TargetPath.EndsWith(".addon64", StringComparison.OrdinalIgnoreCase)))
+        {
+            using var stream = OpenSource("payload/" + companion.PayloadPath);
+            if (!FileSafety.IsX64(stream))
+                throw new InvalidOperationException($"The package add-on companion is not 64-bit: {companion.PayloadPath}.");
+        }
+        foreach (var companion in Manifest.AddonFamilies.SelectMany(f => f.Companions)
+                     .Where(c => c.TargetPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)))
+        {
+            using var stream = OpenSource("payload/" + companion.PayloadPath);
+            if (!FileSafety.IsX64(stream))
+                throw new InvalidOperationException($"The package add-on companion executable is not 64-bit: {companion.PayloadPath}.");
+        }
         foreach (var build in Manifest.NeuralRuntimeBuilds)
         {
             using var stream = OpenSource("payload/" + build.PayloadPath);

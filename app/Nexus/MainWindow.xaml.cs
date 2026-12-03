@@ -198,6 +198,7 @@ public partial class MainWindow : Window
     {
         if (!initialized) return;
         RefreshVersionChoices();
+        bool uplift = Profile == "uplift";
         bool keepRuntime = false;
         var runtimeTarget = TargetsList.SelectedItem as GameTarget;
         var runtimeOptions = Options;
@@ -210,23 +211,48 @@ public partial class MainWindow : Window
         {
             try
             {
-                string destination = Path.Combine(InstallerEngine.NeuralRuntimeDirectory(runtimeTarget, runtimeOptions), "nvngx_dlssnr.dll");
+                string destination = Path.Combine(engine.RuntimeDirectory(runtimeTarget, runtimeOptions, Family(runtimeOptions)), "nvngx_dlssnr.dll");
                 keepRuntime = currentGame?.Snapshot?.Components.Any(c => c.Status == "Installed" && c.Path.Equals(destination, StringComparison.OrdinalIgnoreCase)) == true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException) { }
         }
         RuntimeKeptText.Visibility = keepRuntime ? Visibility.Visible : Visibility.Collapsed;
-        RuntimeKeptText.Text = "Your existing neural runtime will be kept unless you enable replacement. Choosing a different version alone does not replace it.";
-        ApiRequiredText.Visibility = HasTarget && SelectedApi == GraphicsApi.Unknown ? Visibility.Visible : Visibility.Collapsed;
-        Dx10SetupText.Visibility = HasTarget && SelectedApi == GraphicsApi.Direct3D10 ? Visibility.Visible : Visibility.Collapsed;
-        bool helper = InstallerEngine.UsesDx10Helper(Options);
+        RuntimeKeptText.Text = uplift
+            ? "Uplift keeps its own neural runtime in the GITC-Uplift folder. An existing copy there is kept unless you enable replacement."
+            : "Your existing neural runtime will be kept unless you enable replacement. Choosing a different version alone does not replace it.";
+        ApiRequiredText.Visibility = HasTarget && !uplift && SelectedApi == GraphicsApi.Unknown ? Visibility.Visible : Visibility.Collapsed;
+        Dx10SetupText.Visibility = HasTarget && !uplift && SelectedApi == GraphicsApi.Direct3D10 ? Visibility.Visible : Visibility.Collapsed;
+        bool helper = InstallerEngine.UsesDx10Helper(Options, Family(Options));
         string defaultFamily = versionCatalog.Manifest.ConsumerSelections["default"].Family;
-        ((ComboBoxItem)ProfileBox.Items[0]).Content = helper ? "DX10 helper - RenoDX Generic" :
-            defaultFamily == "Generic" ? "Standard - RenoDX Generic" : "Standard - ShortFuse";
-        RouteHelpText.Text = !HasRoute ? "Check the game's graphics settings if you're unsure." : SelectedRoute == SetupRoute.NativeDlss
-            ? "Uses the game's DLSS. No Feeder. The new Nexus preset starts with effects off."
-            : helper ? "DX10 uses Feeder's 64-bit helper and RenoDX Generic. Depth setup is required in the game's ReShade."
-            : "Feeder supplies the inputs for games without DLSS. Depth setup is required in ReShade.";
+        ((ComboBoxItem)ProfileBox.Items[0]).Content = helper ? "DX10 helper - " + versionCatalog.FamilyLabel("Generic") :
+            "Standard - " + versionCatalog.FamilyLabel(defaultFamily);
+        // Uplift runs DX10 in the game's own process, so the Feeder helper label only applies to the RenoDX families.
+        foreach (var item in ApiBox.Items.OfType<ComboBoxItem>().Where(i => i.Tag?.ToString() == nameof(GraphicsApi.Direct3D10)))
+            item.Content = uplift ? "DirectX 10" : "DirectX 10 - Feeder helper (beta)";
+        RouteHelpText.Text = !HasRoute ? "Check the game's graphics settings if you're unsure." : uplift
+            ? SelectedRoute == SetupRoute.NativeDlss
+                ? "GITC Uplift prefers the game's own DLSS. Nexus installs the add-on, its helper and the Uplift marker."
+                : "GITC Uplift supplies its own neural inputs, so no Feeder files are installed. Depth setup is optional in ReShade."
+            : SelectedRoute == SetupRoute.NativeDlss
+                ? "Uses the game's DLSS. No Feeder. The new Nexus preset starts with effects off."
+                : helper ? "DX10 uses Feeder's 64-bit helper and RenoDX Generic. Depth setup is required in the game's ReShade."
+                : "Feeder supplies the inputs for games without DLSS. Depth setup is required in ReShade.";
+    }
+
+    // Family of the add-on the current profile will install. The catalog is the only source of truth,
+    // so a family added to the package needs no code change here.
+    private string Family(InstallOptions options)
+    {
+        if (options.Profile == "experimental" && options.ExperimentalAddon is { } custom)
+        {
+            try { return FileSafety.AddonFamily(custom); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { return AddonFamilies.Generic; }
+        }
+        // The DX10 helper profile substitution only applies to the default profile, whose family is
+        // Generic, so resolving the family here must not consult Family() again.
+        string profile = InstallerEngine.UsesDx10Helper(options) && options.Profile == "default" ? "dx10" : options.Profile;
+        if (!versionCatalog.Manifest.ConsumerSelections.TryGetValue(profile, out var selection)) return AddonFamilies.Generic;
+        return versionCatalog.ResolveAddonBuild(profile, options.AddonBuild)?.Family ?? selection.Family;
     }
     private void ProfileChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -341,7 +367,7 @@ public partial class MainWindow : Window
         InvalidatePlan(keepPage: true); var options = Options; SetBusy(true, "Checking setup…");
         try
         {
-            if (InstallerEngine.NeedsReShadePackage(target, options))
+            if (InstallerEngine.NeedsReShadePackage(target, options, Family(options)))
             {
                 if (options.GraphicsApi is not (GraphicsApi.Direct3D10 or GraphicsApi.Direct3D11 or GraphicsApi.Direct3D12))
                 { AdvancedExpander.IsExpanded = true; throw new InvalidOperationException("Choose DirectX 10, 11 or 12 under Advanced. Check the game's graphics settings if you're unsure."); }
@@ -376,11 +402,16 @@ public partial class MainWindow : Window
         static string Label(string name) => name switch
         {
             "nvngx_dlssnr.dll" => "Neural Rendering", "nvngx_dlss.dll" => "Super Resolution",
-            "dlss5-feed.addon64" => "Feeder", "renodx-dlss.addon64" => "ShortFuse", "renodx-dlss5.addon64" => "RenoDX Generic",
+            "dlss5-feed.addon64" => "Feeder", "gitc-uplift.addon64" => "GITC Uplift",
+            "gitc-uplift-helper64.exe" => "GITC Uplift helper", "Uplift.fx" => "Uplift marker",
+            "UpliftMask.fx" => "Uplift face mask",
+            "renodx-dlss.addon64" => "ShortFuse", "renodx-dlss5.addon64" => "RenoDX Generic",
             "dlss5-feed-helper.addon64" => "Feeder helper", "dlss5-feed-host64.exe" => "64-bit host",
             _ => name.StartsWith("ReShade") ? "ReShade" : name.EndsWith(".fx") || name.EndsWith(".fxh") || name.EndsWith(".png") ? "Shader support" : "Preset and settings"
         };
-        List<string> summary = [review.Options.Route == SetupRoute.NativeDlss ? "Setup: Native DLSS" : review.UsesDx10Helper ? "Setup: DirectX 10 Feeder helper (beta)" : "Setup: Feeder"];
+        List<string> summary = [review.Family == AddonFamilies.Uplift
+            ? "Setup: GITC Uplift" + (review.UsesDx10Helper ? " with the DirectX 10 helper" : "")
+            : review.Options.Route == SetupRoute.NativeDlss ? "Setup: Native DLSS" : review.UsesDx10Helper ? "Setup: DirectX 10 Feeder helper (beta)" : "Setup: Feeder"];
         summary.Add("Add-on selected: " + review.AddonLabel);
         summary.Add("DLSS-NR selected: " + review.NeuralRuntimeLabel);
         if (review.Files.Any(f => f.Component == "nvngx_dlssnr.dll" && f.Action == Operation.Keep))
@@ -427,14 +458,16 @@ public partial class MainWindow : Window
                 ? "Existing runtime kept (selected alternative not installed)" : completedPlan.NeuralRuntimeLabel);
         CompletionWarningText.Text = string.Join("\n", new[] { LibraryErrorText.Text,
             completedPlan.UsesDx10Helper ? "DirectX 10 Feeder is a beta route. Verify neural activity in the helper; installed files do not confirm gameplay compatibility." : "" }.Where(t => t.Length != 0));
-        CompletionStepsText.Text = completedPlan.Options.Route == SetupRoute.NativeDlss
+        CompletionStepsText.Text = completedPlan.Family == AddonFamilies.Uplift
+            ? "1. Start the game and open ReShade (Home).\n2. Select DLSS-Nexus.ini.\n3. Open DLSS Uplift and tick Enable.\n4. Adjust Look and Resolution in the same tab; enable the game's DLSS if it has one."
+            : completedPlan.Options.Route == SetupRoute.NativeDlss
             ? "1. Start the game and enable DLSS in its graphics settings.\n2. Open ReShade (Home), " +
                 (completedPlan.Files.Any(f => f.Component == "Active preset (Feeder off)" && f.ChangesFile) ? "keep your active preset" : "select DLSS-Nexus.ini") +
-                (completedPlan.Family == "Controller" ? " and open the ShortFuse panel." : " and open the RenoDX Generic panel.") +
+                (completedPlan.Family == AddonFamilies.Controller ? " and open the ShortFuse panel." : " and open the RenoDX Generic panel.") +
                 "\n3. Enable Neural Rendering and check its activity. Leave Feeder effects off for native DLSS."
             : "1. Start the game and open ReShade (Home).\n2. Select DLSS-Nexus.ini.\n3. In Generic Depth, select this game's depth buffer.\n4. " + (completedPlan.UsesDx10Helper
                 ? "In DLSS 5 Feed, show the DLSS 5 panel in-game (windowed/borderless).\n5. Enable Neural Rendering in the helper's RenoDX Generic panel and check activity."
-                : completedPlan.Family == "Controller"
+                : completedPlan.Family == AddonFamilies.Controller
                 ? "In ShortFuse, select the Present hook and check neural activity."
                 : "Check neural activity in the RenoDX Generic panel.");
         CompletionCard.Visibility = Visibility.Visible; InstallButton.IsEnabled = false;

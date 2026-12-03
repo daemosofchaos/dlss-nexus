@@ -27,11 +27,12 @@ public sealed partial class BundleCatalog
         foreach (var build in Manifest.AddonBuilds)
         {
             Payload(build.PayloadPath);
-            if (!Manifest.ConsumerSelections.ContainsKey(build.Profile) || build.Family is not ("Controller" or "Generic") ||
-                build.TargetPath != (build.Family == "Controller" ? "renodx-dlss.addon64" : "renodx-dlss5.addon64") ||
+            if (!Manifest.ConsumerSelections.ContainsKey(build.Profile) || !AddonFamilies.IsKnown(build.Family) ||
+                build.TargetPath != AddonFamilies.AddonFileName(build.Family) ||
                 GetComponent(build.PayloadPath).TargetPath != build.TargetPath)
                 throw new InvalidOperationException("A package add-on version is configured incorrectly.");
         }
+        ValidateFamilyCatalog();
         foreach (string profile in Manifest.AddonBuilds.Select(b => b.Profile).Distinct())
         {
             var baseline = Manifest.ConsumerSelections[profile];

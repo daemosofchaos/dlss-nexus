@@ -49,9 +49,10 @@ DLSS Nexus uses the following components:
 | DLSS Super Resolution `nvngx_dlss.dll` | `310.8.0.0` · NVIDIA-signed | [27 August 2026](https://github.com/RankFTW/rhi-repo/releases/tag/dlss-310.8.0) | Feeder setup; existing game runtime kept |
 | DLSS Neural Rendering `nvngx_dlssnr.dll` — ShortFuse compatibility build | `310.9.16.0` · patched FP16 · **unsigned** | 16 October 2026 | Neural Rendering support for RTX 20/30/40 series |
 | Original NVIDIA DLSS Neural Rendering `nvngx_dlssnr.dll` | `310.8.0.0` · NVIDIA-signed | — | Selectable alternative; not the patched FP16 compatibility build |
+| GITC Uplift `gitc-uplift.addon64`, helper and marker shaders | v2.1.0 · **unsigned** | 26 November 2026 | Alternative add-on family |
 | LumeniteFX `lumenite_Kernel.fx` | `2026.07.28` | 28 July 2026 | Downloaded for the Feeder motion-vector preset |
 
-**Custom — testing** lets you select an add-on for native DLSS or Feeder setup. ReShade and LumeniteFX are downloaded from their respective projects when needed and cached for later use. Review and Check status show the component versions installed for each game.
+**Custom — testing** lets you select an add-on for native DLSS or Feeder setup. **GITC Uplift** installs a second, independent add-on family: Nexus writes `gitc-uplift.addon64`, its helper, the `Uplift.fx` marker and `UpliftMask.fx`, and keeps Uplift's neural runtime in the `GITC-Uplift` folder beside the add-on. Uplift cannot run beside RenoDX or ShortFuse, so switching families backs up and removes the previous family's files. ReShade and LumeniteFX are downloaded from their respective projects when needed and cached for later use. Review and Check status show the component versions installed for each game.
 
 New setups use the default builds. A recognized installed choice is restored when reopening setup. Choosing a different version does not authorize replacement: existing neural runtimes are kept unless both replacement options are enabled. GPU and driver support may differ with the original NVIDIA runtime.
 
@@ -63,7 +64,7 @@ See **[component files and checksums](docs/SAFETY.md#package-components)** for t
 
 Both include the .NET runtime—no separate .NET installation is needed.
 
-**[What's new in 1.2.0 →](docs/releases/1.2.0.md)** — Generic v10.8.0 and more flexibility for custom add-ons. Updating Nexus does not automatically replace files in your games.
+**[What's new in 1.3.0 →](docs/releases/1.3.0.md)** — GITC Uplift as a second add-on family, with clean family switching. Updating Nexus does not automatically replace files in your games.
 
 1. Close the game and open **DLSS Nexus**.
 2. Select it in **All games**, or use **Add game…** to choose its folder or executable.
@@ -91,6 +92,7 @@ Nexus builds on the work of these projects and creators:
 - **[DLSS5 Feeder](https://github.com/jlrouzies-fr/DLSS5-Feeder)** — **Jean-Laurent Rouzies (jlrouzies-fr)** and contributors, for the optional Feeder injection support. Its bridge work also credits **[NIGos](https://github.com/NIGos/dlss5-dx11-bridge)**.
 - **[RenoDX / ShortFuse](https://github.com/clshortfuse/renodx)** — **ShortFuse (clshortfuse)** and the RenoDX contributors, for the ShortFuse DLSS add-ons and underlying modding framework. ShortFuse also provides the patched DLSS-NR runtime for RTX 20, 30 and 40 series cards.
 - **Generic DLSS5 add-ons** — **Krish** and the **[RenoDX community](https://discord.gg/F6AUTeWJHM)**, for the Generic builds. The DX10 build is supplied through **[RHI / RankFTW](https://github.com/RankFTW/rhi-repo/releases/tag/renodx-dlss5-7.0.0-rc8)**, the provider referenced by Feeder's installer.
+- **[GITC Uplift](https://github.com/ghostinthecamera/GITC-Uplift)** — **ghostinthecamera**, for the alternative Uplift add-on, its 64-bit helper and marker shaders.
 - **[ReShade](https://reshade.me/)** — **Patrick Mours (crosire)** and contributors, for the graphics-injection and add-on framework.
 - **[LumeniteFX](https://github.com/umar-afzaal/LumeniteFX)** — **Umar Afzaal / Afzaal (Kaidō)**, for the kernel and shader assets.
 - **NVIDIA** — for DLSS technology and the original runtime components.

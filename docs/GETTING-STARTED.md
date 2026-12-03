@@ -46,12 +46,20 @@ Legacy v4.7 remains available but has known failures with newer NVIDIA drivers. 
 
 **Advanced** has separate **Add-on version** and **DLSS-NR version** lists. Choose Generic v10.8.0 or an earlier ShortFuse build with either bundled runtime. New setups default to Generic v10.8.0; reopening setup restores recognized installed choices, rather than silently choosing an upgrade. Updating the Nexus application does not automatically change game components.
 
-1. Choose the builds you want. DX10 uses Generic, not ShortFuse; Custom uses your selected custom add-on with native DLSS or Feeder.
+1. Choose the builds you want. DX10 uses Generic or GITC Uplift, not ShortFuse; Custom uses your selected custom add-on with native DLSS or Feeder.
 2. To change an existing add-on, enable **Replace existing add-ons**.
 3. To change an existing DLSS-NR DLL, also enable **Also replace the neural runtime**. Without both options, the existing DLL is kept even if you select a different version.
 4. In Review, check the exact version labels and **Install / Replace / Keep** actions. Replaced files are backed up, including when selecting an older version.
 
 DLSS-NR 310.8.0.0 is the original signed NVIDIA DLL, not the newer patched FP16 compatibility build. Its GPU and driver support may differ. Existing Super Resolution runtimes, settings and presets are kept under the normal safety rules.
+
+### GITC Uplift
+
+**Add-on → GITC Uplift** installs a different neural-rendering add-on family instead of RenoDX or ShortFuse. Nexus writes `gitc-uplift.addon64`, its `gitc-uplift-helper64.exe`, the `Uplift.fx` marker and `UpliftMask.fx`, and keeps Uplift's own `nvngx_dlssnr.dll` in the `GITC-Uplift` folder beside the add-on. The Nexus preset enables the Uplift marker technique so it runs in the right order.
+
+Uplift supplies its own neural inputs, so both answers to the DLSS question install the same Uplift files; the answer only changes the in-game guidance. That includes DirectX 10 games: Uplift runs in the game's own process, so no Feeder `host64` helper is created. It cannot run beside RenoDX or ShortFuse: selecting it backs up and removes the other family's add-on, and switching back removes Uplift's files, including its helper and marker shaders. Enable **Replace existing add-ons** when changing families.
+
+In game, open ReShade with **Home**, select **DLSS-Nexus.ini**, open **DLSS Uplift** and tick **Enable**. Choose a motion source in Uplift Setup only if you already run Lumenite Kernel or iMMERSE Launchpad. Nexus installs the 64-bit add-on; a 32-bit game's separate add-on folder is outside this installer.
 
 ReShade and LumeniteFX are downloaded when needed; the first download needs internet access. Verified cached files can be used offline.
 
